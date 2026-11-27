@@ -1,0 +1,29 @@
+{% extends "shop/base.html" %}
+
+{% block content %}
+    <h1>Товары</h1>
+
+    {% if products %}
+        <div class="cards">
+            {% for product in products %}
+                <article class="card">
+                    {% if product.photo %}
+                        {# Одинаковый размер фото, обрезка через object-fit: cover #}
+                        <img class="card-photo" src="{{ product.photo.url }}" alt="{{ product.name }}">
+                    {% else %}
+                        <div class="card-photo card-photo-empty">Нет фото</div>
+                    {% endif %}
+                    <div class="card-body">
+                        <h2 class="card-title">{{ product.name }}</h2>
+                        <p class="card-price">{{ product.price }} ₽</p>
+                        {% if product.description %}
+                            <p class="card-description">{{ product.description|truncatewords:20 }}</p>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="empty">Товаров пока нет. <a href="{% url 'product_add' %}">Добавьте первый</a>.</p>
+    {% endif %}
+{% endblock %}

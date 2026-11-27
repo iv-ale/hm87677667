@@ -1,5 +1,10 @@
+from django.contrib import messages
 from django.http import HttpResponse
+from django.shortcuts import redirect, render
 from django.utils.html import escape
+
+from .forms import ProductForm
+from .models import Product
 
 
 def _page(title: str, content: str) -> HttpResponse:
@@ -98,4 +103,32 @@ def calc(request, a, b):
     return _page(
         f"Калькулятор: {a} и {b}",
         f"<table>{table}</table>",
+    )
+
+
+def product_list(request):
+    """Список товаров с карточками (задание «Красота»)."""
+    products = Product.objects.all()
+    return render(
+        request,
+        "shop/product_list.html",
+        {"products": products, "page_title": "Товары"},
+    )
+
+
+def product_add(request):
+    """Страница добавления товара: ModelForm + request.FILES (задание «Форма товара»)."""
+    if request.method == "POST":
+        form = ProductForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Товар успешно добавлен!")
+            return redirect("product_list")
+    else:
+        form = ProductForm()
+
+    return render(
+        request,
+        "shop/product_form.html",
+        {"form": form, "page_title": "Добавить товар"},
     )

@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ page_title }}{% endblock %} | Магазин</title>
+    <link rel="stylesheet" href="{% static 'shop/style.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="menu">
+            <a href="{% url 'home' %}" class="brand">Магазин</a>
+            <div class="menu-links">
+                <a href="{% url 'product_list' %}">Товары</a>
+                <a href="{% url 'product_add' %}">Добавить товар</a>
+                <a href="{% url 'about' %}">О проекте</a>
+                <a href="{% url 'contacts' %}">Контакты</a>
+            </div>
+            {# Аватарка в меню сайта (задание «Аватарка») #}
+            <div class="menu-profile">
+                {% if profile and profile.avatar %}
+                    <img class="avatar" src="{{ profile.avatar.url }}" alt="Аватарка">
+                {% else %}
+                    <span class="avatar avatar-placeholder">?</span>
+                {% endif %}
+                {% if user.is_authenticated %}
+                    <span class="username">{{ user.username }}</span>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">Учебный проект по Django · домашнее задание</footer>
+</body>
+</html>

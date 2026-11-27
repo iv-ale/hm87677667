@@ -11,6 +11,9 @@ db.sqlite3
 db.sqlite3-journal
 /staticfiles/
 
+# Загруженные пользователями файлы (аватарки, фото товаров)
+media/
+
 .env
 .env.*
 !.env.example

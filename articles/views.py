@@ -106,3 +106,15 @@ def feedback(request):
         'articles/feedback.html',
         {'form': form},
     )
+
+
+import json
+
+with open('studens.txt', 'w', encoding='utf-8') as f:
+    f.write('первая строка\n')
+
+with open('students.txt', 'a', encoding='utf-8') as f:
+    f.write('Emil\n'
+            'kAMRAN\n'
+            'abubakr\n'
+            'aziz\n')

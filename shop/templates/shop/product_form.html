@@ -1,0 +1,33 @@
+{% extends "shop/base.html" %}
+
+{% block content %}
+    <h1>Добавить товар</h1>
+
+    {# enctype="multipart/form-data" обязателен для загрузки файлов через request.FILES #}
+    <form method="post" enctype="multipart/form-data" class="product-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-error">
+                {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="form-field{% if field.errors %} has-error{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                {{ field }}
+                {% if field.help_text %}
+                    <small class="help">{{ field.help_text }}</small>
+                {% endif %}
+                {% for error in field.errors %}
+                    {# Ошибки проверки (jpg/png/webp, до 2 МБ) показываются прямо в форме #}
+                    <small class="error">{{ error }}</small>
+                {% endfor %}
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn">Сохранить товар</button>
+        <a href="{% url 'product_list' %}" class="btn btn-secondary">Отмена</a>
+    </form>
+{% endblock %}
