@@ -60,7 +60,18 @@ INSTALLED_APPS = [
     'shop',
     'books',
     'articles',
+    # Django REST framework + API списка задач (домашнее задание To-Do API)
+    'rest_framework',
+    'todo',
 ]
+
+# Интерфейс DRF (browsable API) доступен на /api/tasks/.
+REST_FRAMEWORK = {
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ],
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

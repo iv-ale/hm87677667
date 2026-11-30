@@ -15,6 +15,8 @@ urlpatterns = [
     path("", include("shop.urls")),
     # Маршруты приложения articles (урок 49): /articles/, /category/<slug>/.
     path("", include("articles.urls")),
+    # API списка задач To-Do (DRF): /api/tasks/.
+    path("api/", include("todo.urls")),
 ]
 
 # Раздача загруженных файлов (media/) при запуске на встроенном сервере
