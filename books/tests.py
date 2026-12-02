@@ -1,6 +1,10 @@
-﻿from django.contrib.auth.models import Permission, User
+﻿from datetime import date
+
+from django.contrib.auth.models import Permission, User
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
 
 from .models import Author, Book
 
@@ -76,3 +80,48 @@ class BooksAdminTests(TestCase):
         self.client.force_login(self.librarian)
         response = self.client.get(reverse('admin:auth_user_changelist'))
         self.assertEqual(response.status_code, 403)
+
+
+class BooksAPITests(APITestCase):
+    """3 теста APITestCase: создание, список, ошибка валидации."""
+
+    def setUp(self):
+        self.author = Author.objects.create(name='Пушкин', email='pushkin@example.com')
+        self.url = '/api/books/'
+
+    def test_create_book(self):
+        """POST /api/books/ создаёт книгу (201)."""
+        payload = {
+            'title': 'Евгений Онегин',
+            'publication_year': 1833,
+            'pages': 448,
+            'author': self.author.pk,
+        }
+        response = self.client.post(self.url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['title'], 'Евгений Онегин')
+        self.assertEqual(response.data['author_name'], 'Пушкин')
+        self.assertTrue(Book.objects.filter(title='Евгений Онегин').exists())
+
+    def test_book_list(self):
+        """GET /api/books/ возвращает список книг."""
+        Book.objects.create(
+            title='Капитанская дочка', publication_year=1836, pages=416, author=self.author
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['title'], 'Капитанская дочка')
+
+    def test_validation_error(self):
+        """Невалидный год и страницы — 400."""
+        payload = {
+            'title': 'Будущая книга',
+            'publication_year': date.today().year + 1,
+            'pages': 0,
+            'author': self.author.pk,
+        }
+        response = self.client.post(self.url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('publication_year', response.data)
+        self.assertIn('pages', response.data)

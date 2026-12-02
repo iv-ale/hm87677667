@@ -17,6 +17,8 @@ urlpatterns = [
     path("", include("articles.urls")),
     # API списка задач To-Do (DRF): /api/tasks/.
     path("api/", include("todo.urls")),
+    # CRUD API библиотеки (DRF): /api/authors/, /api/books/.
+    path("api/", include("books.urls")),
 ]
 
 # Раздача загруженных файлов (media/) при запуске на встроенном сервере
