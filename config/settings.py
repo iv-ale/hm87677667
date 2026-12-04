@@ -62,15 +62,18 @@ INSTALLED_APPS = [
     'articles',
     # Django REST framework + API списка задач (домашнее задание To-Do API)
     'rest_framework',
+    'django_filters',
     'todo',
 ]
 
-# Интерфейс DRF (browsable API) доступен на /api/tasks/.
+# Интерфейс DRF (browsable API) + пагинация по 5 объектов (Урок 55).
 REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 5,
 }
 
 MIDDLEWARE = [

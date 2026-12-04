@@ -104,14 +104,16 @@ class BooksAPITests(APITestCase):
         self.assertTrue(Book.objects.filter(title='Евгений Онегин').exists())
 
     def test_book_list(self):
-        """GET /api/books/ возвращает список книг."""
+        """GET /api/books/ возвращает постраничный список книг."""
         Book.objects.create(
             title='Капитанская дочка', publication_year=1836, pages=416, author=self.author
         )
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['title'], 'Капитанская дочка')
+        # Глобальная пагинация (PAGE_SIZE=5): {count, next, previous, results}.
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['title'], 'Капитанская дочка')
 
     def test_validation_error(self):
         """Невалидный год и страницы — 400."""
@@ -125,3 +127,94 @@ class BooksAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('publication_year', response.data)
         self.assertIn('pages', response.data)
+
+
+class BooksFilterSearchPaginationTests(APITestCase):
+    """Урок 55: пагинация, фильтры, диапазоны, поиск и сортировка."""
+
+    def setUp(self):
+        self.author = Author.objects.create(name='Достоевский')
+        self.other = Author.objects.create(name='Пушкин')
+        data = [
+            ('Преступление и наказание', 1866, 608, self.author),
+            ('Идиот', 1869, 640, self.author),
+            ('Бесы', 1872, 576, self.author),
+            ('Евгений Онегин', 1833, 448, self.other),
+            ('Капитанская дочка', 1836, 416, self.other),
+            ('Пиковая дама', 1834, 96, self.other),
+        ]
+        for title, year, pages, author in data:
+            Book.objects.create(
+                title=title, publication_year=year, pages=pages, author=author
+            )
+        self.url = '/api/books/'
+
+    def test_pagination_by_five(self):
+        """Список отдаёт по 5 объектов и метаданные count/next/previous."""
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 6)
+        self.assertEqual(len(response.data['results']), 5)
+        self.assertIsNone(response.data['previous'])
+        self.assertIsNotNone(response.data['next'])
+
+        response = self.client.get(f'{self.url}?page=2')
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['previous'] is not None, True)
+
+    def test_filter_by_author(self):
+        """?author=<id> — только книги автора."""
+        response = self.client.get(f'{self.url}?author={self.author.pk}')
+        self.assertEqual(response.data['count'], 3)
+
+    def test_range_filter_year(self):
+        """?year_min=&year_max= — диапазон годов через NumberFilter."""
+        response = self.client.get(f'{self.url}?year_min=1833&year_max=1836')
+        titles = {b['title'] for b in response.data['results']}
+        self.assertEqual(titles, {'Евгений Онегин', 'Капитанская дочка', 'Пиковая дама'})
+
+    def test_range_filter_pages(self):
+        """?pages_min=&pages_max= — диапазон по количеству страниц."""
+        response = self.client.get(f'{self.url}?pages_min=500&pages_max=700')
+        self.assertEqual(response.data['count'], 3)
+
+    def test_search_by_title(self):
+        """?search= — частичный поиск по названию и автору."""
+        response = self.client.get(f'{self.url}?search=преступление')
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['title'], 'Преступление и наказание')
+
+        response = self.client.get(f'{self.url}?search=пушкин')
+        self.assertEqual(response.data['count'], 3)
+
+    def test_ordering(self):
+        """?ordering=-publication_year — сортировка по году."""
+        response = self.client.get(f'{self.url}?ordering=-publication_year')
+        years = [b['publication_year'] for b in response.data['results']]
+        self.assertEqual(years, sorted(years, reverse=True))
+
+    def test_filters_and_pagination_together(self):
+        """Фильтры и пагинация работают в одной комбинации."""
+        response = self.client.get(
+            f'{self.url}?author={self.author.pk}&ordering=pages&page_size=2'
+        )
+        self.assertEqual(response.data['count'], 3)
+        self.assertEqual(len(response.data['results']), 2)
+        pages = [b['pages'] for b in response.data['results']]
+        self.assertEqual(pages, sorted(pages))
+
+    def test_authors_limit_offset_pagination(self):
+        """LimitOffsetPagination на /api/authors/: ?limit=&offset=."""
+        response = self.client.get('/api/authors/?limit=1&offset=1')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(len(response.data['results']), 1)
+
+    def test_custom_pagination_reports_total_pages(self):
+        """Собственный пагинатор: total_pages и current_page в ответе."""
+        response = self.client.get('/api/books/paged/?page=2&page_size=2')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 6)
+        self.assertEqual(response.data['total_pages'], 3)
+        self.assertEqual(response.data['current_page'], 2)
+        self.assertEqual(len(response.data['results']), 2)
