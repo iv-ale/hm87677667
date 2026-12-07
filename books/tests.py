@@ -88,6 +88,9 @@ class BooksAPITests(APITestCase):
     def setUp(self):
         self.author = Author.objects.create(name='Пушкин', email='pushkin@example.com')
         self.url = '/api/books/'
+        # Урок 56: запись в API требует JWT — логинимся в тесте.
+        self.user = User.objects.create_user('reader', 'reader@example.com', 'reader123')
+        self.client.force_authenticate(user=self.user)
 
     def test_create_book(self):
         """POST /api/books/ создаёт книгу (201)."""

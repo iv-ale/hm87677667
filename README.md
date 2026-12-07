@@ -1,3 +1,113 @@
+# Урок 56 — Авторизация: JWT-токены, сессии и права доступа
+
+Защита API: регистрация, вход по JWT-токену и права доступа на разные действия.
+(Урок 55 — DRF: фильтрация, поиск и пагинация — ниже.)
+
+## Установлено и подключено
+
+```bash
+pip install djangorestframework-simplejwt   # записано в requirements.txt
+```
+
+**config/settings.py**
+
+```python
+INSTALLED_APPS += [
+    "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",   # blacklist для logout
+    "posts",
+]
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticatedOrReadOnly",  # без токена — чтение
+    ],
+    # ... остальные настройки Урока 55
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),   # access живёт недолго
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),      # refresh — для нового access
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+```
+
+## Эндпоинты (новые, приложение `posts/`)
+
+| URL | Метод | Что делает |
+|---|---|---|
+| `/api/register/` | POST | регистрация: `create_user`, пароль `write_only`, минимум 8 символов |
+| `/api/token/` | POST | пара токенов (SimpleJWT `TokenObtainPairView`) |
+| `/api/token/refresh/` | POST | новый access по refresh |
+| `/api/logout/` | POST | refresh в blacklist (SimpleJWT `TokenBlacklistView`) |
+| `/api/me/` | GET | данные текущего пользователя (нужен `Authorization: Bearer <access>`) |
+| `/api/posts/` | GET/POST | список постов: читать все, создавать — только с токеном |
+| `/api/posts/<id>/` | GET/PUT/PATCH/DELETE | пост: изменяет/удаляет только автор |
+
+**Аутентификация vs авторизация:** аутентификация — *кто ты* (логин/токен),
+авторизация — *что тебе можно* (права). Сессии хранят состояние на сервере,
+JWT — сервер ничего не хранит, клиент присылает токен в заголовке
+`Authorization: Bearer <token>`.
+
+## Права доступа
+
+| Класс | Где применяется |
+|---|---|
+| `AllowAny` | `/api/register/`, `/api/token/` |
+| `IsAuthenticated` | `/api/me/` |
+| `IsAuthenticatedOrReadOnly` | `/api/posts/` — без токена только чтение |
+| `IsOwnerOrReadOnly` (свой, `posts/permissions.py`) | объектные права: менять/удалять пост может только автор; **модератор** (группа Django `moderator`) может удалять любые посты |
+
+`owner` заполняется автоматически в `perform_create`:
+
+```python
+def perform_create(self, serializer):
+    serializer.save(owner=self.request.user)
+```
+
+## Проверенные запросы
+
+Полные примеры ответов — в **[api_examples_56.md](api_examples_56.md)**,
+скриншоты — в `screenshots/56-*.png` (регистрация, токен, 401, 403, 200).
+
+| # | Запрос | Результат |
+|---|---|---|
+| 1 | `POST /api/register/` | `201`, пароля в ответе нет |
+| 2 | `POST /api/token/` | `200`, `access` (15 мин) + `refresh` (7 дней) |
+| 3 | `POST /api/posts/` без токена | `401` |
+| 4 | `POST /api/posts/` с токеном | `201`, `owner` = текущий пользователь |
+| 5 | `PATCH` чужого поста | `403` |
+| 6 | `PATCH` своего поста | `200` |
+| 7 | `GET /api/me/` с токеном | `200`, данные пользователя |
+| 8 | `POST /api/logout/`, потом `token/refresh/` | `205` → `401` (refresh в blacklist) |
+| 9 | модератор удаляет чужой пост | `204` |
+| 10 | обычный юзер удаляет чужой пост | `403` |
+
+Переснять скриншоты и примеры ответов (сервер должен быть запущен):
+
+```bash
+python manage.py runserver
+python make_screenshots_56.py
+```
+
+## Запуск
+
+```bash
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+В Postman: `POST /api/token/` → скопировать `access` → в запросах к `/api/posts/`
+и `/api/me/` добавить заголовок `Authorization: Bearer <access>`.
+
+---
+
 # Урок 55 — DRF: фильтрация, поиск и пагинация
 
 API «Библиотека» (`/api/books/`, `/api/authors/`) теперь отдаёт только нужные
